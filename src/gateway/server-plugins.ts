@@ -214,6 +214,9 @@ function createGatewayPluginRuntimeBindings(
         const run = async () =>
           await dispatchLowLevelChannelReplyFromConfig({
             ...params,
+            // Long-lived channel plugins can retain their startup config across Gateway
+            // model-runtime publications. Always bind trusted plugin turns to the committed owner.
+            usePublishedModelRuntime: true,
             ...(sessionWorkerPlacementContext ? { sessionWorkerPlacementContext } : {}),
           });
         return resolveBoundGatewayContext

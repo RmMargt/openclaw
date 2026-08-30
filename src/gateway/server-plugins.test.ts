@@ -650,7 +650,7 @@ describe("loadGatewayPlugins", () => {
     expect(getLastPluginLoadOption("preferBuiltPluginArtifacts")).toBe(true);
   });
 
-  test("binds channel reply dispatch to the owning Gateway context", async () => {
+  test("binds channel reply dispatch to the owning Gateway context and model runtime", async () => {
     const terminalSessions = { listAgent: vi.fn(() => []) };
     const context = {
       label: "channel-reply-owner",
@@ -689,6 +689,7 @@ describe("loadGatewayPlugins", () => {
 
     expect(dispatchReplyFromConfig).toHaveBeenCalledWith({
       ...params,
+      usePublishedModelRuntime: true,
       sessionWorkerPlacementContext: context,
     });
   });
