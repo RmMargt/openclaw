@@ -83,6 +83,15 @@ import type { PluginRuntime } from "./types.js";
 export function createRuntimeChannel(options?: {
   dispatchReplyFromConfig?: PluginRuntime["channel"]["reply"]["dispatchReplyFromConfig"];
 }): PluginRuntime["channel"] {
+  const dispatchPluginReplyFromConfig: PluginRuntime["channel"]["reply"]["dispatchReplyFromConfig"] =
+    options?.dispatchReplyFromConfig ??
+    ((params) =>
+      dispatchLowLevelChannelReplyFromConfig({
+        ...params,
+        // Plugin channel turns can outlive the config object captured at registration.
+        // Bind the default SDK path to the Gateway's committed model-runtime owner.
+        usePublishedModelRuntime: true,
+      }));
   const dispatchInbound: typeof dispatchRoutedChannelTurn = (params) =>
     dispatchRoutedChannelTurn({
       ...params,
@@ -118,8 +127,7 @@ export function createRuntimeChannel(options?: {
       createReplyDispatcherWithTyping,
       resolveEffectiveMessagesConfig,
       resolveHumanDelayConfig,
-      dispatchReplyFromConfig:
-        options?.dispatchReplyFromConfig ?? dispatchLowLevelChannelReplyFromConfig,
+      dispatchReplyFromConfig: dispatchPluginReplyFromConfig,
       withReplyDispatcher,
       settleReplyDispatcher,
       finalizeInboundContext,

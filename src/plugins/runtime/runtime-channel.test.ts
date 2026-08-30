@@ -1,14 +1,25 @@
 // Runtime channel tests cover channel plugin runtime send, reply, and capability behavior.
 import { getEventListeners } from "node:events";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createRuntimeChannel } from "./runtime-channel.js";
 
 const dispatchRoutedChannelTurn = vi.hoisted(() => vi.fn(async () => ({ status: "handled" })));
+const dispatchLowLevelChannelReplyFromConfig = vi.hoisted(() =>
+  vi.fn(async () => ({ queuedFinal: false, counts: {} })),
+);
 
 vi.mock("../../channels/turn/lifecycle.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../channels/turn/lifecycle.js")>()),
   dispatchRoutedChannelTurn,
 }));
+
+vi.mock("../../auto-reply/reply/dispatch-from-config.js", () => ({
+  dispatchLowLevelChannelReplyFromConfig,
+}));
+
+beforeEach(() => {
+  dispatchLowLevelChannelReplyFromConfig.mockClear();
+});
 
 function requireWatcherEvent(mock: ReturnType<typeof vi.fn>, index: number) {
   const event = mock.mock.calls[index]?.[0] as { type?: string } | undefined;
@@ -30,6 +41,39 @@ describe("inbound dispatch", () => {
       ...turn,
       dispatchReplyFromConfig: boundReplyDispatch,
     });
+  });
+});
+
+describe("reply dispatch", () => {
+  it("binds the default plugin reply path to the published model runtime", async () => {
+    const channel = createRuntimeChannel();
+    const params = {
+      ctx: {},
+      cfg: {},
+      dispatcher: {},
+    } as unknown as Parameters<typeof channel.reply.dispatchReplyFromConfig>[0];
+
+    await channel.reply.dispatchReplyFromConfig(params);
+
+    expect(dispatchLowLevelChannelReplyFromConfig).toHaveBeenCalledWith({
+      ...params,
+      usePublishedModelRuntime: true,
+    });
+  });
+
+  it("preserves an explicitly bound reply dispatcher", async () => {
+    const boundReplyDispatch = vi.fn(async () => ({ queuedFinal: false, counts: {} }));
+    const channel = createRuntimeChannel({ dispatchReplyFromConfig: boundReplyDispatch });
+    const params = {
+      ctx: {},
+      cfg: {},
+      dispatcher: {},
+    } as unknown as Parameters<typeof channel.reply.dispatchReplyFromConfig>[0];
+
+    await channel.reply.dispatchReplyFromConfig(params);
+
+    expect(boundReplyDispatch).toHaveBeenCalledWith(params);
+    expect(dispatchLowLevelChannelReplyFromConfig).not.toHaveBeenCalled();
   });
 });
 
